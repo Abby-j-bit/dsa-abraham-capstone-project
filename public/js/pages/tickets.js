@@ -2,6 +2,7 @@
 import { listMyBookings, cancelBooking, quoteCancel, listMyWaitlist, acceptOffer, leaveWaitlist } from '../api.js';
 import { currentUser, goToLogin } from '../session.js';
 import { renderNav } from '../nav.js';
+import { qrSvg } from '../qr.js';
 import { el, mount, formatMoney, formatDate, formatTime, formatCountdown, statusTag, showMessage } from '../ui.js';
 
 const list = document.querySelector('#tickets');
@@ -76,6 +77,21 @@ function fillActions(booking, actions) {
   mount(actions, items);
 }
 
+/** For when there is no camera at the door: the same code as the QR, as text staff can paste. */
+function copyCodeButton(code) {
+  const button = el('button', { class: 'link-button copy-code', type: 'button', text: 'Copy code' });
+  button.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+      button.textContent = 'Copied';
+    } catch {
+      window.prompt('Copy the ticket code:', code);
+    }
+    setTimeout(() => { button.textContent = 'Copy code'; }, 2000);
+  });
+  return button;
+}
+
 function ticketRow(booking) {
   const actions = el('div', { class: 'actions' });
   fillActions(booking, actions);
@@ -88,6 +104,16 @@ function ticketRow(booking) {
       actions,
     ]),
     el('div', { class: 'ticket-stub' }, [
+      booking.ticketCode && booking.status === 'paid'
+        ? el('figure', { class: 'ticket-qr' }, [
+          qrSvg(booking.ticketCode, { label: `QR code for booking ${booking.reference}` }),
+          el('figcaption', { class: 'hint', text: 'Show this at the door' }),
+          copyCodeButton(booking.ticketCode),
+        ])
+        : null,
+      booking.status === 'checked_in' && booking.checkedInAt
+        ? el('p', { class: 'hint', text: `Used ${formatDate(booking.checkedInAt)}, ${formatTime(booking.checkedInAt)}` })
+        : null,
       el('span', { class: 'ticket-label', text: 'Reference' }),
       el('code', { class: 'ticket-ref', text: booking.reference }),
     ]),
